@@ -1,9 +1,13 @@
+import json
 import os
 from datetime import date
 from functools import wraps
 
+from dotenv import load_dotenv
 from flask import Flask, render_template, request, redirect, url_for, session, flash
 from supabase import create_client
+
+load_dotenv()
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("FLASK_SECRET_KEY", "change-this-secret-before-deploying")
@@ -68,7 +72,10 @@ def login():
             session["access_token"] = result.session.access_token
             session["user_email"] = result.user.email
             return redirect(url_for("dashboard"))
-        except Exception:
+        except RuntimeError as exc:
+            flash(str(exc), "error")
+        except Exception as exc:
+            app.logger.warning("Supabase sign-in failed: %s", exc)
             flash("Login failed. Check your credentials and email confirmation.", "error")
     return render_template("login.html")
 

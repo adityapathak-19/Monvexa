@@ -25,6 +25,13 @@ A Flask + Supabase full-stack expense tracker with authentication, income/expens
    ```
 7. Open http://127.0.0.1:5000 and create an account.
 
+## Production server
+
+Install dependencies with `pip install -r requirements.txt`, then start the app
+with `gunicorn --bind 0.0.0.0:$PORT app:app`. Configure `SUPABASE_URL`,
+`SUPABASE_ANON_KEY`, and a strong `FLASK_SECRET_KEY` as environment variables
+in the hosting platform. Do not enable Flask debug mode in production.
+
 ## Security notes
 - Row Level Security (RLS) is enabled on all user data tables. Policies restrict each user to rows whose `user_id` matches their Supabase Auth identity.
 - The Flask app forwards the signed-in user's access token to PostgREST. It does not use the service-role key.
