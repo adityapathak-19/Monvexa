@@ -1,2 +1,71 @@
-{% extends "base.html" %}{% block title %}Budgets · SpendWise{% endblock %}{% block content %}
-<div class="pagehead"><div><p class="eyebrow">PLAN AHEAD</p><h1>Monthly budgets</h1><p class="muted">Set a spending limit for each category.</p></div></div><div class="grid"><section class="card"><h2>Set or update budget</h2><form method="post"><label>Category</label><select name="category">{% for c in ['Food','Transport','Shopping','Education','Bills','Health','Entertainment','Travel','Other'] %}<option>{{ c }}</option>{% endfor %}</select><label>Monthly limit (₹)</label><input type="number" name="monthly_limit" min="0.01" step="0.01" required><button class="primary">Save budget</button></form></section><section class="card"><h2>Your budgets</h2>{% for b in budgets %}<div class="transaction"><b>{{ b.category }}</b><strong>₹{{ '%.2f'|format(b.monthly_limit|float) }}</strong></div>{% else %}<p class="muted">No budgets set yet.</p>{% endfor %}</section></div>{% endblock %}
+{% extends "base.html" %}
+{% block title %}Budgets · Monvexa{% endblock %}
+{% block content %}
+
+<div class="pagehead">
+    <div>
+        <p class="eyebrow">PLAN AHEAD</p>
+        <h1>Monthly budgets</h1>
+        <p class="muted">Track your spending and see how much money you have left.</p>
+    </div>
+</div>
+
+<div class="grid">
+    <section class="card">
+        <h2>Set or update budget</h2>
+        <form method="post">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <label>Category</label>
+            <select name="category" required>
+                {% for c in categories %}
+                <option value="{{ c }}">{{ c }}</option>
+                {% endfor %}
+            </select>
+
+            <label>Monthly limit (₹)</label>
+            <input type="number" name="monthly_limit" min="0.01" step="0.01" required>
+            <button class="primary" type="submit">Save budget</button>
+        </form>
+    </section>
+</div>
+
+<section class="card" style="margin-top:24px;">
+    <h2>Your monthly budget overview</h2>
+    <p class="muted">Current calendar month</p>
+
+    {% for b in budgets %}
+    <div class="transaction" style="display:block; padding:18px 0;">
+        <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px;">
+            <strong>{{ b.category }}</strong>
+            {% if b.over_budget %}
+                <strong style="color:#dc2626;">Over budget</strong>
+            {% else %}
+                <strong style="color:#16a34a;">₹{{ '%.2f'|format(b.remaining) }} left</strong>
+            {% endif %}
+        </div>
+
+        <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px; margin-top:12px;">
+            <span>Budget: ₹{{ '%.2f'|format(b.monthly_limit) }}</span>
+            <span>Spent: ₹{{ '%.2f'|format(b.spent) }}</span>
+        </div>
+
+        <div style="height:10px; background:#e5e7eb; border-radius:20px; overflow:hidden; margin-top:12px;">
+            <div style="height:100%; width:{{ b.progress }}%; background:{% if b.over_budget %}#dc2626{% else %}#16a34a{% endif %}; border-radius:20px;"></div>
+        </div>
+
+        <p class="muted" style="margin-top:8px;">
+            {{ b.percentage }}% used
+            {% if b.over_budget %}
+                · Exceeded by ₹{{ '%.2f'|format(-b.remaining) }}
+            {% else %}
+                · {{ '%.2f'|format(100 - b.percentage) }}% remaining
+            {% endif %}
+        </p>
+    </div>
+    {% else %}
+        <p class="muted">No budgets set yet. Add your first budget above.</p>
+    {% endfor %}
+</section>
+
+{% endblock %}
