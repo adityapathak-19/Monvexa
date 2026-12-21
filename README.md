@@ -37,6 +37,7 @@ A full-stack personal finance management application built with **Python Flask**
 
 ---
 
+
 ## 📸 Screenshots
 
 ### Dashboard
@@ -168,7 +169,7 @@ Monvexa/
 ├── .env.example
 ├── .gitignore
 │
-├── screenshots/
+├── screenshots
 │   ├── dashboard.png
 │   ├── expenses.png
 │   ├── income.png
@@ -197,9 +198,8 @@ Monvexa was developed as a practical full-stack web development project to explo
 
 ## 👨‍💻 Contributors
 
+- **Aadishi Sinha** — [GitHub](https://github.com/Aadishi16)
 - **Aditya Raj Pathak** — [GitHub](https://github.com/adityapathak-19)
-- **Aadishi Sinha**
-
 ---
 
 ## 📄 License
