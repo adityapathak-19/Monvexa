@@ -1,4 +1,3 @@
-
 import json
 import logging
 import os
@@ -13,6 +12,7 @@ from flask import (
 )
 from flask_wtf.csrf import CSRFProtect
 from supabase import create_client
+from services.analytics import calculate_financial_summary
 
 load_dotenv()
 
@@ -207,8 +207,6 @@ def logout():
     session.clear()
     flash("You have been signed out.", "success")
     return redirect(url_for("login"))
-
-
 @app.route("/dashboard")
 @login_required
 def dashboard():
@@ -228,33 +226,39 @@ def dashboard():
             .order("category").execute().data or []
         )
 
-        total_expenses = sum(float(x["amount"]) for x in expenses)
-        total_income = sum(float(x["amount"]) for x in incomes)
+        # All-time financial analytics
+        analytics = calculate_financial_summary(expenses, incomes)
 
-        current_month = date.today().strftime("%Y-%m")
-        month_expenses = [
-            x for x in expenses
-            if str(x["spent_on"]).startswith(current_month)
-        ]
+        # Current-month financial analytics
+        today = date.today()
+        monthly_analytics = calculate_financial_summary(
+            expenses,
+            incomes,
+            month=today.month,
+            year=today.year
+        )
 
-        month_total = sum(float(x["amount"]) for x in month_expenses)
+        total_expenses = float(analytics["total_expenses"])
+        total_income = float(analytics["total_income"])
+        balance = float(analytics["balance"])
+        month_total = float(monthly_analytics["total_expenses"])
 
-        categories = {}
-        for item in month_expenses:
-            category = item["category"]
-            categories[category] = (
-                categories.get(category, 0) + float(item["amount"])
-            )
+        categories = monthly_analytics["category_breakdown"]
+
+        labels = json.dumps(list(categories.keys()))
+        values = json.dumps([
+            float(value) for value in categories.values()
+        ])
 
         return render_template(
             "dashboard.html",
             expenses=expenses[:8],
             total_expenses=total_expenses,
             total_income=total_income,
-            balance=total_income - total_expenses,
+            balance=balance,
             month_total=month_total,
-            labels=json.dumps(list(categories.keys())),
-            values=json.dumps(list(categories.values())),
+            labels=labels,
+            values=values,
             budgets=budgets,
             email=session.get("user_email")
         )
@@ -458,8 +462,6 @@ def delete_income(income_id):
         handle_db_error("Could not delete income.", exc)
 
     return redirect(url_for("income"))
-
-
 @app.route("/budgets", methods=["GET", "POST"])
 @login_required
 def budgets():
