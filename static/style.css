@@ -717,3 +717,63 @@ footer span {
         padding: 24px 19px;
     }
 }
+/* ==========================================
+   MONVEXA FINANCIAL STAT CARD COLORS
+========================================== */
+
+.stat {
+    border-top: 3px solid transparent;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.stat:hover {
+    transform: translateY(-3px);
+}
+
+.stat-income {
+    border-top-color: #299b62;
+}
+
+.stat-income strong {
+    color: #218653;
+}
+
+.stat-income::after {
+    background: #e2f3e9;
+}
+
+.stat-expenses {
+    border-top-color: #d85b5b;
+}
+
+.stat-expenses strong {
+    color: #cf4b4b;
+}
+
+.stat-expenses::after {
+    background: #fae7e5;
+}
+
+.stat-balance {
+    border-top-color: #174d38;
+}
+
+.stat-balance strong {
+    color: #174d38;
+}
+
+.stat-balance::after {
+    background: #e2eee7;
+}
+
+.stat-month {
+    border-top-color: #d49a36;
+}
+
+.stat-month strong {
+    color: #b77b20;
+}
+
+.stat-month::after {
+    background: #f8efd9;
+}

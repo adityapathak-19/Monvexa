@@ -47,7 +47,7 @@ def filter_transactions(records, month=None, year=None):
     for record in records:
         transaction_date = get_transaction_date(record)
 
-        if (month is not None or year is not None):
+        if month is not None or year is not None:
             if transaction_date is None:
                 continue
 
@@ -81,8 +81,10 @@ def calculate_category_breakdown(expenses):
 
     return dict(
         sorted(
-            ((name, amount.quantize(CENT))
-             for name, amount in categories.items()),
+            (
+                (name, amount.quantize(CENT))
+                for name, amount in categories.items()
+            ),
             key=lambda item: item[1],
             reverse=True
         )
@@ -132,6 +134,186 @@ def calculate_monthly_trend(expenses, income):
     return result
 
 
+def previous_month(year, month):
+    if month == 1:
+        return year - 1, 12
+
+    return year, month - 1
+
+
+def calculate_monthly_analysis(
+    expenses, income, months=6, reference_date=None
+):
+    """
+    Generate monthly financial insights for the last N months.
+
+    Includes:
+    - Monthly income, expenses and balance
+    - Monthly savings rate
+    - Highest spending category
+    - Category-wise spending
+    - Spending change compared with the previous month
+    """
+
+    if not isinstance(months, int) or months < 1:
+        raise ValueError("months must be a positive integer.")
+
+    today = reference_date or date.today()
+
+    if isinstance(today, datetime):
+        today = today.date()
+
+    if not isinstance(today, date):
+        raise ValueError("reference_date must be a date.")
+
+    monthly_data = defaultdict(
+        lambda: {
+            "income": Decimal("0.00"),
+            "expenses": Decimal("0.00"),
+            "categories": defaultdict(
+                lambda: Decimal("0.00")
+            )
+        }
+    )
+
+    # Aggregate income
+    for record in income:
+        transaction_date = get_transaction_date(record)
+
+        if transaction_date:
+            key = transaction_date.strftime("%Y-%m")
+            monthly_data[key]["income"] += to_decimal(
+                record.get("amount")
+            )
+
+    # Aggregate expenses and categories
+    for record in expenses:
+        transaction_date = get_transaction_date(record)
+
+        if transaction_date:
+            key = transaction_date.strftime("%Y-%m")
+            amount = to_decimal(record.get("amount"))
+
+            monthly_data[key]["expenses"] += amount
+
+            category = str(
+                record.get("category") or "Uncategorised"
+            ).strip()
+
+            monthly_data[key]["categories"][category] += amount
+
+    # Generate month keys, including months without transactions.
+    start_year = today.year
+    start_month = today.month
+
+    for _ in range(months):
+        start_year, start_month = previous_month(
+            start_year, start_month
+        )
+
+    month_keys = []
+    year = start_year
+    month = start_month
+
+    for _ in range(months + 1):
+        month_keys.append(f"{year:04d}-{month:02d}")
+
+        if month == 12:
+            year += 1
+            month = 1
+        else:
+            month += 1
+
+    # Build monthly reports.
+    results = []
+
+    for index in range(1, len(month_keys)):
+        key = month_keys[index]
+        previous_key = month_keys[index - 1]
+
+        values = monthly_data[key]
+        previous_values = monthly_data[previous_key]
+
+        monthly_income = values["income"].quantize(CENT)
+        monthly_expenses = values["expenses"].quantize(CENT)
+
+        balance = (
+            monthly_income - monthly_expenses
+        ).quantize(CENT)
+
+        savings_rate = (
+            balance / monthly_income * 100
+            if monthly_income > 0
+            else Decimal("0.00")
+        ).quantize(CENT)
+
+        categories = {
+            name: amount.quantize(CENT)
+            for name, amount in values["categories"].items()
+        }
+
+        categories = dict(
+            sorted(
+                categories.items(),
+                key=lambda item: item[1],
+                reverse=True
+            )
+        )
+
+        highest_category = (
+            max(categories, key=categories.get)
+            if categories else None
+        )
+
+        previous_expenses = previous_values["expenses"]
+        expense_change = None
+
+        if previous_expenses > 0:
+            expense_change = (
+                (monthly_expenses - previous_expenses)
+                / previous_expenses * 100
+            ).quantize(CENT)
+
+            if monthly_expenses > previous_expenses:
+                spending_direction = "increased"
+            elif monthly_expenses < previous_expenses:
+                spending_direction = "decreased"
+            else:
+                spending_direction = "unchanged"
+
+        elif monthly_expenses > 0:
+            spending_direction = "new"
+        else:
+            spending_direction = "unchanged"
+            expense_change = Decimal("0.00")
+
+        month_date = date.fromisoformat(key + "-01")
+
+        results.append({
+            "month": key,
+            "label": month_date.strftime("%b %Y"),
+            "income": monthly_income,
+            "expenses": monthly_expenses,
+            "balance": balance,
+            "savings_rate": savings_rate,
+            "transaction_count": sum(
+                1 for record in expenses
+                if get_transaction_date(record)
+                and get_transaction_date(record).strftime("%Y-%m") == key
+            ) + sum(
+                1 for record in income
+                if get_transaction_date(record)
+                and get_transaction_date(record).strftime("%Y-%m") == key
+            ),
+            "category_breakdown": categories,
+            "highest_spending_category": highest_category,
+            "expense_change_percent": expense_change,
+            "spending_direction": spending_direction
+        })
+
+    return results
+
+
 def calculate_financial_summary(
     expenses, income, month=None, year=None
 ):
@@ -141,7 +323,9 @@ def calculate_financial_summary(
     total_expenses = calculate_total(expenses)
     total_income = calculate_total(income)
 
-    balance = (total_income - total_expenses).quantize(CENT)
+    balance = (
+        total_income - total_expenses
+    ).quantize(CENT)
 
     savings_rate = (
         balance / total_income * 100
