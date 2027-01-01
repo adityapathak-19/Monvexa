@@ -1,7 +1,8 @@
+
 {% extends "base.html" %}
 {% block title %}Budgets · Monvexa{% endblock %}
-{% block content %}
 
+{% block content %}
 <div class="pagehead">
     <div>
         <p class="eyebrow">PLAN AHEAD</p>
@@ -13,6 +14,7 @@
 <div class="grid">
     <section class="card">
         <h2>Set or update budget</h2>
+
         <form method="post">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
@@ -24,44 +26,56 @@
             </select>
 
             <label>Monthly limit (₹)</label>
-            <input type="number" name="monthly_limit" min="0.01" step="0.01" required>
+            <input type="number" name="monthly_limit"
+                   min="0.01" step="0.01" required>
+
             <button class="primary" type="submit">Save budget</button>
         </form>
     </section>
 </div>
 
-<section class="card" style="margin-top:24px;">
+<section class="card" style="margin-top: 24px;">
     <h2>Your monthly budget overview</h2>
-    <p class="muted">Current calendar month</p>
+    <p class="muted">Spending calculated for the current calendar month.</p>
 
     {% for b in budgets %}
     <div class="transaction" style="display:block; padding:18px 0;">
-        <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px;">
+
+        <div style="display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap;">
             <strong>{{ b.category }}</strong>
+
             {% if b.over_budget %}
                 <strong style="color:#dc2626;">Over budget</strong>
             {% else %}
-                <strong style="color:#16a34a;">₹{{ '%.2f'|format(b.remaining) }} left</strong>
+                <strong style="color:#16a34a;">
+                    ₹{{ '%.2f'|format(b.remaining) }} left
+                </strong>
             {% endif %}
         </div>
 
-        <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px; margin-top:12px;">
+        <div style="display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-top:12px;">
             <span>Budget: ₹{{ '%.2f'|format(b.monthly_limit) }}</span>
             <span>Spent: ₹{{ '%.2f'|format(b.spent) }}</span>
         </div>
 
         <div style="height:10px; background:#e5e7eb; border-radius:20px; overflow:hidden; margin-top:12px;">
-            <div style="height:100%; width:{{ b.progress }}%; background:{% if b.over_budget %}#dc2626{% else %}#16a34a{% endif %}; border-radius:20px;"></div>
+            <div style="
+                height:100%;
+                width:{{ b.progress }}%;
+                background:{% if b.over_budget %}#dc2626{% else %}#16a34a{% endif %};
+                border-radius:20px;">
+            </div>
         </div>
 
         <p class="muted" style="margin-top:8px;">
             {{ b.percentage }}% used
             {% if b.over_budget %}
-                · Exceeded by ₹{{ '%.2f'|format(-b.remaining) }}
+                · You exceeded this budget by ₹{{ '%.2f'|format(-b.remaining) }}
             {% else %}
                 · {{ '%.2f'|format(100 - b.percentage) }}% remaining
             {% endif %}
         </p>
+
     </div>
     {% else %}
         <p class="muted">No budgets set yet. Add your first budget above.</p>
@@ -69,3 +83,4 @@
 </section>
 
 {% endblock %}
+
