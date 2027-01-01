@@ -225,3 +225,4 @@ __marimo__/
 # Local backup and deployment files
 *.before-improvements
 .vercel/
+app.py.backup
