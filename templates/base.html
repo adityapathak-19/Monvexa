@@ -23,6 +23,7 @@
             <a href="{{ url_for('expenses') }}" class="nav-item {% if request.endpoint in ['expenses', 'edit_expense', 'delete_expense'] %}active{% endif %}">↗ Expenses</a>
             <a href="{{ url_for('income') }}" class="nav-item {% if request.endpoint in ['income', 'edit_income', 'delete_income'] %}active{% endif %}">↙ Income</a>
             <a href="{{ url_for('budgets') }}" class="nav-item {% if request.endpoint == 'budgets' %}active{% endif %}">◷ Budgets</a>
+        <a href="{{ url_for('savings') }}" class="nav-item {% if request.endpoint == 'savings' %}active{% endif %}">♧ Savings</a>
         </nav>
 
         <div class="sidebar-bottom">

@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+
+{% block title %}Savings Wallet | Monvexa{% endblock %}
+
+{% block content %}
+
+<div class="page-header">
+    <div>
+        <h1>Savings Wallet</h1>
+        <p>Keep track of the money you save every month.</p>
+    </div>
+</div>
+
+<div class="stats-grid">
+    <div class="stat-card">
+        <p>Available Savings</p>
+        <h2>₹{{ "%.2f"|format(balance|float) }}</h2>
+    </div>
+
+    <div class="stat-card">
+        <p>Total Deposited</p>
+        <h2>₹{{ "%.2f"|format(total_deposited|float) }}</h2>
+    </div>
+
+    <div class="stat-card">
+        <p>Total Withdrawn</p>
+        <h2>₹{{ "%.2f"|format(total_withdrawn|float) }}</h2>
+    </div>
+</div>
+
+<div class="content-grid">
+    <section class="card">
+        <h2>Monthly Savings Deposit</h2>
+        <p>Transfer savings from a completed month into your wallet.</p>
+
+        <form method="POST">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="action" value="deposit_month">
+
+            <label>Select Month</label>
+            <input type="month" name="month" max="{{ previous_month }}" required>
+
+            <button type="submit">Deposit Savings</button>
+        </form>
+    </section>
+
+    <section class="card">
+        <h2>Withdraw Savings</h2>
+        <p>Withdraw money manually from your wallet.</p>
+
+        <form method="POST">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="action" value="withdraw">
+
+            <label>Amount (₹)</label>
+            <input type="number" name="amount" min="0.01"
+                   max="{{ balance }}" step="0.01" required>
+
+            <label>Description</label>
+            <input type="text" name="description"
+                   placeholder="Withdrawal description">
+
+            <button type="submit">Withdraw</button>
+        </form>
+    </section>
+</div>
+
+<section class="card">
+    <h2>Savings History</h2>
+
+    {% if transactions %}
+    <table>
+        <thead>
+            <tr>
+                <th>Date</th>
+                <th>Transaction</th>
+                <th>Description</th>
+                <th>Amount</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in transactions %}
+            <tr>
+                <td>{{ item.transaction_date }}</td>
+                <td>{{ item.transaction_type|title }}</td>
+                <td>{{ item.description or "—" }}</td>
+                <td>
+                    {% if item.transaction_type == "deposit" %}+{% else %}-{% endif %}
+                    ₹{{ "%.2f"|format(item.amount|float) }}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <p>No savings transactions yet.</p>
+    {% endif %}
+</section>
+
+{% endblock %}
