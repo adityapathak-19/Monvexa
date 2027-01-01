@@ -32,7 +32,7 @@ app.config.update(
     SECRET_KEY=secret_key,
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Lax",
-    SESSION_COOKIE_SECURE=os.getenv("COOKIE_SECURE", "0") == "1",
+    SESSION_COOKIE_SECURE=True,
     PERMANENT_SESSION_LIFETIME=3600 * 8,
     MAX_CONTENT_LENGTH=1 * 1024 * 1024,
 )
@@ -890,9 +890,216 @@ def budgets():
     return redirect(url_for("budgets"))
 
 
+
+# ==========================================
+# SAVINGS WALLET
+# ==========================================
+
+@app.route("/savings", methods=["GET", "POST"])
+@login_required
+def savings():
+    try:
+        client = db()
+
+        if request.method == "POST":
+            action = request.form.get("action")
+
+            # Manually withdraw money from the savings wallet.
+            if action == "withdraw":
+                amount = Decimal(str(
+                    parse_amount(request.form.get("amount"))
+                ))
+
+                transactions = (
+                    client.table("savings_transactions")
+                    .select("transaction_type, amount")
+                    .execute().data or []
+                )
+
+                balance = Decimal("0.00")
+                for item in transactions:
+                    value = Decimal(str(item["amount"]))
+                    if item["transaction_type"] == "deposit":
+                        balance += value
+                    else:
+                        balance -= value
+
+                if amount > balance:
+                    raise ValueError(
+                        "Withdrawal cannot exceed your available savings."
+                    )
+
+                client.table("savings_transactions").insert({
+                    "transaction_type": "withdrawal",
+                    "amount": float(amount),
+                    "description": clean_text(
+                        request.form.get("description") or "Manual withdrawal",
+                        "Description"
+                    )
+                }).execute()
+
+                flash("Withdrawal recorded successfully.", "success")
+                return redirect(url_for("savings"))
+
+            # Transfer savings from a completed month.
+            elif action == "deposit_month":
+                month_value = request.form.get("month", "").strip()
+
+                try:
+                    month_start = date.fromisoformat(month_value + "-01")
+                except ValueError:
+                    raise ValueError("Choose a valid month.")
+
+                today = date.today()
+                current_month_start = date(today.year, today.month, 1)
+
+                if month_start >= current_month_start:
+                    raise ValueError(
+                        "Only completed months can be transferred."
+                    )
+
+                if month_start.month == 12:
+                    next_month = date(month_start.year + 1, 1, 1)
+                else:
+                    next_month = date(
+                        month_start.year,
+                        month_start.month + 1,
+                        1
+                    )
+
+                existing = (
+                    client.table("savings_transactions")
+                    .select("id")
+                    .eq("transaction_type", "deposit")
+                    .eq("reference_month", month_start.isoformat())
+                    .limit(1).execute().data or []
+                )
+
+                if existing:
+                    raise ValueError(
+                        "Savings for this month have already been transferred."
+                    )
+
+                incomes = (
+                    client.table("income").select("amount")
+                    .gte("received_on", month_start.isoformat())
+                    .lt("received_on", next_month.isoformat())
+                    .execute().data or []
+                )
+
+                expenses = (
+                    client.table("expenses").select("amount")
+                    .gte("spent_on", month_start.isoformat())
+                    .lt("spent_on", next_month.isoformat())
+                    .execute().data or []
+                )
+
+                total_income = sum(
+                    (Decimal(str(x["amount"])) for x in incomes),
+                    Decimal("0.00")
+                )
+                total_expenses = sum(
+                    (Decimal(str(x["amount"])) for x in expenses),
+                    Decimal("0.00")
+                )
+
+                monthly_savings = total_income - total_expenses
+
+                if monthly_savings <= 0:
+                    raise ValueError(
+                        "There are no positive savings to transfer for this month."
+                    )
+
+                client.table("savings_transactions").insert({
+                    "transaction_type": "deposit",
+                    "amount": float(monthly_savings),
+                    "description": (
+                        f"Savings transferred for "
+                        f"{month_start.strftime('%B %Y')}"
+                    ),
+                    "reference_month": month_start.isoformat()
+                }).execute()
+
+                flash(
+                    f"₹{monthly_savings:,.2f} added to your savings wallet.",
+                    "success"
+                )
+                return redirect(url_for("savings"))
+
+            else:
+                raise ValueError("Invalid savings action.")
+
+        # Calculate wallet balance and transaction totals.
+        transactions = (
+            client.table("savings_transactions")
+            .select("*")
+            .order("transaction_date", desc=True)
+            .order("created_at", desc=True)
+            .execute().data or []
+        )
+
+        total_deposited = sum(
+            (
+                Decimal(str(x["amount"]))
+                for x in transactions
+                if x["transaction_type"] == "deposit"
+            ),
+            Decimal("0.00")
+        )
+
+        total_withdrawn = sum(
+            (
+                Decimal(str(x["amount"]))
+                for x in transactions
+                if x["transaction_type"] == "withdrawal"
+            ),
+            Decimal("0.00")
+        )
+
+        balance = total_deposited - total_withdrawn
+
+        # Default month: the previous completed month.
+        today = date.today()
+        if today.month == 1:
+            previous_month = date(today.year - 1, 12, 1)
+        else:
+            previous_month = date(today.year, today.month - 1, 1)
+
+        return render_template(
+            "savings.html",
+            transactions=transactions,
+            total_deposited=total_deposited,
+            total_withdrawn=total_withdrawn,
+            balance=balance,
+            previous_month=previous_month.strftime("%Y-%m")
+        )
+
+    except ValueError as exc:
+        flash(str(exc), "error")
+    except PermissionError:
+        session.clear()
+        flash("Your session expired. Please log in again.", "error")
+        return redirect(url_for("login"))
+    except Exception as exc:
+        handle_db_error("Could not process your savings wallet.", exc)
+
+    return redirect(url_for("savings"))
+
+
 # ==========================================
 # ERROR HANDLERS
 # ==========================================
+
+@app.errorhandler(413)
+def file_too_large(error):
+    flash(
+        "The submitted request is too large.",
+        "error"
+    )
+
+    return redirect(
+        request.referrer or url_for("dashboard")
+    )
 
 @app.errorhandler(413)
 def file_too_large(error):
